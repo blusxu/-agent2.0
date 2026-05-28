@@ -108,9 +108,9 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(14, 0, 6, 0)
 
         # 应用名称
-        title_label = QLabel("社区AI文档管家")
-        title_label.setObjectName("titleLabel")
-        layout.addWidget(title_label)
+        self.title_label = QLabel("社区AI文档管家")
+        self.title_label.setObjectName("titleLabel")
+        layout.addWidget(self.title_label)
 
         layout.addStretch()
 
@@ -226,6 +226,12 @@ class MainWindow(QMainWindow):
         super().mouseReleaseEvent(event)
 
     # ==================== 预留接口：供后续模块插入 ====================
+
+    def setWindowTitle(self, title: str):
+        """重写：同时更新系统标题（任务栏）和自定义标题栏文字"""
+        super().setWindowTitle(title)
+        if hasattr(self, "title_label"):
+            self.title_label.setText(title)
 
     def set_sidebar(self, widget: QWidget):
         """替换侧边栏占位为实际组件"""

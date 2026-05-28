@@ -11,7 +11,10 @@
 """
 
 import sys
-from PyQt6.QtWidgets import QApplication
+import os
+import traceback
+from datetime import datetime
+from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from ui.main_window import MainWindow
 from ui.chat_panel import ChatPanel
@@ -20,9 +23,57 @@ from ui.resident_table import ResidentTable
 from ui.detail_panel import DetailPanel
 from ui.import_dialog import ImportDialog
 from ui.settings_dialog import SettingsDialog
+from utils.config import APP_VERSION, get_project_root
+
+
+def _get_icon_path() -> str:
+    """获取图标文件路径，兼容开发模式和打包模式。"""
+    if getattr(sys, "frozen", False):
+        # PyInstaller 打包后，资源在 sys._MEIPASS 临时目录
+        base = sys._MEIPASS  # type: ignore[attr-defined]
+    else:
+        base = get_project_root()
+    return os.path.join(base, "resources", "app_icon.ico")
+
+
+def _write_crash_log(exc_info: str) -> str:
+    """把崩溃信息写入文件，返回文件路径。写入失败返回空字符串。"""
+    log_dir = os.path.join(get_project_root(), "logs")
+    try:
+        os.makedirs(log_dir, exist_ok=True)
+        log_path = os.path.join(log_dir, "crash.log")
+        with open(log_path, "a", encoding="utf-8") as f:
+            f.write(f"\n{'='*60}\n")
+            f.write(f"崩溃时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+            f.write(f"应用版本：{APP_VERSION}\n")
+            f.write(f"{exc_info}\n")
+        return log_path
+    except Exception:
+        return ""
+
+
+def _global_exception_handler(exc_type, exc_value, exc_tb):
+    """全局未捕获异常处理器：写崩溃日志 + 弹窗提示"""
+    exc_info = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
+    log_path = _write_crash_log(exc_info)
+
+    # 尝试弹窗告知用户
+    msg = f"程序发生错误，已记录崩溃日志。\n\n错误：{exc_value}"
+    if log_path:
+        msg += f"\n日志位置：{log_path}"
+    try:
+        QMessageBox.critical(None, "程序错误", msg)
+    except Exception:
+        pass
+
+    # 调用默认处理器（打印到 stderr）
+    sys.__excepthook__(exc_type, exc_value, exc_tb)
 
 
 def main():
+    # 设置全局异常捕获
+    sys.excepthook = _global_exception_handler
+
     app = QApplication(sys.argv)
 
     # ---- 1. 读配置 ----
@@ -42,6 +93,13 @@ def main():
 
     # ---- 4. 创建主窗口 ----
     window = MainWindow()
+    window.setWindowTitle(f"社区AI文档管家 v{APP_VERSION}")
+
+    # 设置窗口图标
+    from PyQt6.QtGui import QIcon
+    icon_path = _get_icon_path()
+    if os.path.exists(icon_path):
+        window.setWindowIcon(QIcon(icon_path))
 
     # ---- 5. 创建所有子组件 ----
     sidebar = Sidebar()

@@ -3,10 +3,15 @@
 
 配置文件位置：项目根目录/config.json
 如果文件不存在，自动用默认值创建。
+
+PyInstaller 打包后，项目根目录 = exe 文件所在目录。
 """
 import json
 import os
+import sys
 
+# 应用版本号（语义化版本：主版本.次版本.修订号）
+APP_VERSION = "0.1.0"
 
 # 默认配置 —— 未来加新配置项只需在这里加一行
 _DEFAULT_CONFIG = {
@@ -17,10 +22,19 @@ _DEFAULT_CONFIG = {
 
 
 def get_project_root() -> str:
-    """获取项目根目录的绝对路径"""
-    utils_dir = os.path.dirname(os.path.abspath(__file__))
-    src_dir = os.path.dirname(utils_dir)
-    return os.path.dirname(src_dir)
+    """
+    获取项目根目录的绝对路径。
+
+    开发模式：基于 __file__ 向上找两级（src/utils → src → 项目根目录）
+    打包模式：基于 sys.executable（exe 文件所在目录）
+    """
+    if getattr(sys, "frozen", False):
+        # PyInstaller 打包后，根目录 = exe 所在目录
+        return os.path.dirname(os.path.abspath(sys.executable))
+    else:
+        utils_dir = os.path.dirname(os.path.abspath(__file__))
+        src_dir = os.path.dirname(utils_dir)
+        return os.path.dirname(src_dir)
 
 
 def _get_config_path() -> str:
